@@ -185,16 +185,12 @@ button:disabled {
   margin-top: 12px;
 }
 
-/* 정답과 패스 버튼 */
-
 .actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   margin-top: 15px;
 }
-
-/* 1라운드는 정답 버튼만 표시 */
 
 .actions.single {
   grid-template-columns: 1fr;
@@ -256,8 +252,6 @@ button:disabled {
   font-size: 12px;
   text-align: center;
 }
-
-/* 플레이어별 단어 미리보기 */
 
 .preview-words {
   display: grid;
@@ -357,13 +351,16 @@ button:disabled {
 
   <div class="box">
 
-    <label for="count">🃏 출제할 단어 개수</label>
+    
+<label for="count">🃏 출제할 단어 개수</label>
 
-    <select id="count">
-      <option value="20">20개</option>
-      <option value="40" selected>40개</option>
-      <option value="60">60개</option>
-    </select>
+<select id="count">
+  <option value="20">20개</option>
+  <option value="40" selected>40개</option>
+  <option value="60">60개</option>
+  <option value="80">80개</option>
+  <option value="100">100개</option>
+</select>
 
 
     <label for="playerCount">👥 플레이 인원수</label>
@@ -541,8 +538,6 @@ button:disabled {
   </div>
 
 
-  <!-- 시작 버튼은 문제 카드 위에 배치 -->
-
   <button class="primary" id="beginTurn">
     🚀 시작하기
   </button>
@@ -570,8 +565,6 @@ button:disabled {
   </div>
 
 
-  <!-- 정답과 패스 버튼 -->
-
   <div class="actions hidden" id="actions">
 
     <button class="yes" id="correct">
@@ -584,8 +577,6 @@ button:disabled {
 
   </div>
 
-
-  <!-- 팀별 점수판 -->
 
   <div class="scores" id="scores"></div>
 
@@ -655,10 +646,6 @@ let deck = [];
 let remaining = [];
 
 
-/*
-  현재 팀이 패스한 단어를 기록한다.
-*/
-
 let passedThisTurn = new Set();
 
 
@@ -691,6 +678,13 @@ let previewGroups = [];
 let previewPlayerIndex = 0;
 
 let previewShowingWords = false;
+
+
+// 뒤로가기 방지 상태
+
+let gameHistoryGuardActive = false;
+
+let ignoreNextPopState = false;
 
 
 // 팀 이름 및 색상
@@ -731,20 +725,12 @@ function loadBank() {
   const source = window.TIMESUP_WORDS || {};
 
 
-  /*
-    words.js 안에 있는 모든 배열을 합친다.
-  */
-
   const collected = Object.values(source)
 
     .flatMap(list =>
       Array.isArray(list) ? list : []
     );
 
-
-  /*
-    문자열만 사용하고 중복을 정리한다.
-  */
 
   allWords = [
 
@@ -918,10 +904,6 @@ function updateTeam() {
 
 function updateActionButtons() {
 
-  /*
-    1라운드에는 패스할 수 없다.
-  */
-
   if (roundNo === 0) {
 
     $("pass").classList.add("hidden");
@@ -1087,7 +1069,130 @@ function stopPreviewTimer() {
 
 
 /* =====================================
-   14. 새 게임 시작
+   14. 뒤로가기 방지 기능
+===================================== */
+
+// 게임 시작 시 뒤로가기 감지용 기록 추가
+
+function enableBackProtection() {
+
+  if (gameHistoryGuardActive) return;
+
+
+  history.pushState(
+    { timesUpGame: true },
+    "",
+    location.href
+  );
+
+
+  gameHistoryGuardActive = true;
+
+}
+
+
+// 게임 정상 종료 시 뒤로가기 감지 해제
+
+function disableBackProtection() {
+
+  if (!gameHistoryGuardActive) return;
+
+
+  gameHistoryGuardActive = false;
+
+
+  // 게임 중 추가했던 기록만 제거
+
+  ignoreNextPopState = true;
+
+  history.back();
+
+}
+
+
+// 뒤로가기 버튼 감지
+
+window.addEventListener("popstate", () => {
+
+
+  // 정상 종료 과정에서 발생한 뒤로가기는 무시
+
+  if (ignoreNextPopState) {
+
+    ignoreNextPopState = false;
+
+    return;
+
+  }
+
+
+  if (!gameHistoryGuardActive) return;
+
+
+  const exitGame = confirm(
+
+    "게임을 종료하시겠습니까?\n\n" +
+    "현재 진행 상황은 저장되지 않습니다."
+
+  );
+
+
+  if (exitGame) {
+
+    // 게임 종료
+
+    gameHistoryGuardActive = false;
+
+    stopTimer();
+
+    stopPreviewTimer();
+
+    active = false;
+
+
+    // 게임 데이터 초기화
+
+    deck = [];
+
+    remaining = [];
+
+    passedThisTurn.clear();
+
+
+    previewGroups = [];
+
+    previewPlayerIndex = 0;
+
+    previewShowingWords = false;
+
+
+    roundNo = 0;
+
+    teamNo = 0;
+
+
+    // 설정 화면으로 이동
+
+    section("setup");
+
+  } else {
+
+    // 취소하면 새로운 기록을 추가하여
+    // 현재 화면에 그대로 머무른다.
+
+    history.pushState(
+      { timesUpGame: true },
+      "",
+      location.href
+    );
+
+  }
+
+});
+
+
+/* =====================================
+   15. 새 게임 시작
 ===================================== */
 
 function startGame() {
@@ -1099,6 +1204,11 @@ function startGame() {
     return;
 
   }
+
+
+  // 뒤로가기 방지 활성화
+
+  enableBackProtection();
 
 
   /*
@@ -1179,7 +1289,7 @@ function startGame() {
 
 
 /* =====================================
-   15. 단어를 플레이어별로 분배
+   16. 단어를 플레이어별로 분배
 ===================================== */
 
 function divideWords(words, numberOfPlayers) {
@@ -1212,7 +1322,7 @@ function divideWords(words, numberOfPlayers) {
 
 
 /* =====================================
-   16. 플레이어별 단어 미리보기 시작
+   17. 플레이어별 단어 미리보기 시작
 ===================================== */
 
 function startPreview() {
@@ -1240,7 +1350,7 @@ function startPreview() {
 
 
 /* =====================================
-   17. 플레이어 변경 화면
+   18. 플레이어 변경 화면
 ===================================== */
 
 function showPreviewCover() {
@@ -1286,7 +1396,7 @@ function showPreviewCover() {
 
 
 /* =====================================
-   18. 현재 플레이어의 단어 표시
+   19. 현재 플레이어의 단어 표시
 ===================================== */
 
 function showPlayerWords() {
@@ -1386,7 +1496,7 @@ function showPlayerWords() {
 
 
 /* =====================================
-   19. 현재 플레이어의 미리보기 종료
+   20. 현재 플레이어의 미리보기 종료
 ===================================== */
 
 function finishPlayerPreview() {
@@ -1425,7 +1535,7 @@ function finishPlayerPreview() {
 
 
 /* =====================================
-   20. 미리보기 버튼
+   21. 미리보기 버튼
 ===================================== */
 
 function handlePreviewAction() {
@@ -1445,7 +1555,7 @@ function handlePreviewAction() {
 
 
 /* =====================================
-   21. 게임 화면으로 이동
+   22. 게임 화면으로 이동
 ===================================== */
 
 function enterGame() {
@@ -1488,7 +1598,7 @@ function enterGame() {
 
 
 /* =====================================
-   22. 턴 준비
+   23. 턴 준비
 ===================================== */
 
 function prepareTurn() {
@@ -1559,7 +1669,7 @@ function prepareTurn() {
 
 
 /* =====================================
-   23. 다음 단어 확인
+   24. 다음 단어 확인
 ===================================== */
 
 function prepareNextWord() {
@@ -1602,7 +1712,7 @@ function prepareNextWord() {
 
 
 /* =====================================
-   24. 현재 단어 표시
+   25. 현재 단어 표시
 ===================================== */
 
 function showCurrentWord() {
@@ -1637,7 +1747,7 @@ function showCurrentWord() {
 
 
 /* =====================================
-   25. 턴 시작
+   26. 턴 시작
 ===================================== */
 
 function beginTurn() {
@@ -1723,7 +1833,7 @@ function beginTurn() {
 
 
 /* =====================================
-   26. 정답 처리
+   27. 정답 처리
 ===================================== */
 
 function correctAnswer() {
@@ -1757,9 +1867,6 @@ function correctAnswer() {
 
   /*
     다음 단어 표시
-
-    다음 단어가 현재 팀이 패스했던 단어라면
-    자동으로 다음 팀으로 넘어간다.
   */
 
   showCurrentWord();
@@ -1768,7 +1875,7 @@ function correctAnswer() {
 
 
 /* =====================================
-   27. 패스 처리
+   28. 패스 처리
 ===================================== */
 
 function passWord() {
@@ -1825,7 +1932,7 @@ function passWord() {
 
 
 /* =====================================
-   28. 다음 팀으로 이동
+   29. 다음 팀으로 이동
 ===================================== */
 
 function advanceTeam() {
@@ -1835,10 +1942,6 @@ function advanceTeam() {
 
   /*
     다음 팀으로 이동한다.
-
-    2팀: A → B → A
-    3팀: A → B → C → A
-    4팀: A → B → C → D → A
   */
 
   teamNo = (teamNo + 1) % teamCount;
@@ -1854,7 +1957,7 @@ function advanceTeam() {
 
 
 /* =====================================
-   29. 패스했던 문제가 다시 나온 경우
+   30. 패스했던 문제가 다시 나온 경우
 ===================================== */
 
 function finishTurnBecausePassedWordReturned() {
@@ -1870,11 +1973,7 @@ function finishTurnBecausePassedWordReturned() {
 
 
   /*
-    현재 문제를 제거하거나 다시 뒤로 보내지 않는다.
-
     패스했던 문제는 큐의 맨 앞에 남겨 둔다.
-
-    따라서 다음 팀이 바로 이 문제부터 풀 수 있다.
   */
 
   $("hint").textContent =
@@ -1887,7 +1986,7 @@ function finishTurnBecausePassedWordReturned() {
 
 
 /* =====================================
-   30. 시간 초과 처리
+   31. 시간 초과 처리
 ===================================== */
 
 function finishTurnByTimeout() {
@@ -1926,7 +2025,7 @@ function finishTurnByTimeout() {
 
 
 /* =====================================
-   31. 라운드 종료
+   32. 라운드 종료
 ===================================== */
 
 function finishRound() {
@@ -1958,31 +2057,13 @@ function finishRound() {
 
   /*
     다음 라운드는 전체 단어를 다시 섞는다.
-
-    모든 단어가 새 라운드에 다시 출제된다.
   */
 
   remaining = shuffle(deck);
 
 
   /*
-    ⭐ 핵심 수정 부분 ⭐
-
-    직전 라운드에서 마지막으로 플레이한 팀의
-    다음 팀이 새로운 라운드를 시작한다.
-
-    2팀 기준:
-    A팀이 마지막으로 플레이 → B팀부터 시작
-    B팀이 마지막으로 플레이 → A팀부터 시작
-
-    3팀 기준:
-    A팀 → B팀 → C팀 → A팀 순서
-
-    4팀 기준:
-    A팀 → B팀 → C팀 → D팀 → A팀 순서
-
-    teamNo에는 직전 라운드의 마지막 팀 번호가
-    그대로 남아 있으므로 1을 더해 다음 팀을 선택한다.
+    직전 라운드의 마지막 팀 다음 팀부터 시작
   */
 
   teamNo = (teamNo + 1) % teamCount;
@@ -2009,7 +2090,7 @@ function finishRound() {
 
 
 /* =====================================
-   32. 게임 결과
+   33. 게임 결과
 ===================================== */
 
 function showResult() {
@@ -2017,6 +2098,11 @@ function showResult() {
   stopTimer();
 
   stopPreviewTimer();
+
+
+  // 정상적인 게임 종료 시 뒤로가기 방지 해제
+
+  disableBackProtection();
 
 
   renderScores("finalScores", true);
@@ -2080,7 +2166,7 @@ function showResult() {
 
 
 /* =====================================
-   33. 버튼 연결
+   34. 버튼 연결
 ===================================== */
 
 $("start").onclick = startGame;
@@ -2146,7 +2232,7 @@ $("again").onclick = () => {
 
 
 /* =====================================
-   34. 단어 목록 불러오기
+   35. 단어 목록 불러오기
 ===================================== */
 
 loadBank();
@@ -2154,4 +2240,5 @@ loadBank();
 </script>
 
 </body>
+
 </html>
