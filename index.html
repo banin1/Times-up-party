@@ -351,16 +351,15 @@ button:disabled {
 
   <div class="box">
 
-    
-<label for="count">🃏 출제할 단어 개수</label>
+    <label for="count">🃏 출제할 단어 개수</label>
 
-<select id="count">
-  <option value="20">20개</option>
-  <option value="40" selected>40개</option>
-  <option value="60">60개</option>
-  <option value="80">80개</option>
-  <option value="100">100개</option>
-</select>
+    <select id="count">
+      <option value="20">20개</option>
+      <option value="40" selected>40개</option>
+      <option value="60">60개</option>
+      <option value="80">80개</option>
+      <option value="100">100개</option>
+    </select>
 
 
     <label for="playerCount">👥 플레이 인원수</label>
@@ -1079,14 +1078,14 @@ function enableBackProtection() {
   if (gameHistoryGuardActive) return;
 
 
+  gameHistoryGuardActive = true;
+
+
   history.pushState(
     { timesUpGame: true },
     "",
     location.href
   );
-
-
-  gameHistoryGuardActive = true;
 
 }
 
@@ -1101,9 +1100,10 @@ function disableBackProtection() {
   gameHistoryGuardActive = false;
 
 
-  // 게임 중 추가했던 기록만 제거
-
   ignoreNextPopState = true;
+
+
+  // 게임 시작 시 추가했던 기록 제거
 
   history.back();
 
@@ -1128,6 +1128,8 @@ window.addEventListener("popstate", () => {
 
   if (!gameHistoryGuardActive) return;
 
+
+  // 뒤로가기 확인 팝업
 
   const exitGame = confirm(
 
@@ -1177,8 +1179,9 @@ window.addEventListener("popstate", () => {
 
   } else {
 
-    // 취소하면 새로운 기록을 추가하여
-    // 현재 화면에 그대로 머무른다.
+    // 취소하면 현재 화면과 게임 상태 유지
+
+    // 뒤로가기 방지 기록을 다시 추가
 
     history.pushState(
       { timesUpGame: true },
